@@ -4,7 +4,7 @@ INSTRUCTIONS:
 - For every case report example, read the entire case once without scoring.
 - Re-read, taking notes.
 - Inside the "think" field, write the reasoning that leads you to each score.
-- Output only the fields shown after the rubric - nothing else.
+- Output only the fields shown after the rubric in a JSONL file "output.jsonl"- nothing else.
 
 RUBRIC:
 1. THOROUGHNESS OF CASE PRESENTATION (1{5 points) |

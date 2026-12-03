@@ -3,11 +3,8 @@ from pathlib import Path
 
 import pandas as pd
 import os
-
-from aiohttp._websocket import mask
-
+import math
 import DatasetWorkerHelpers
-import requests
 
 # ======================================================================
 # METADATA (only contains metadata of disease folder)
@@ -27,7 +24,7 @@ class DiseasePaths:
 
     @property
     def cases_csv(self) -> Path:
-        return self.disease_folder / f"{self.disease_name}_cases.csv"
+        return self.disease_folder / f"cases.csv"
 
     @property
     def image_metadata(self) -> Path:
@@ -57,32 +54,98 @@ class DatasetWorker:
     ROOT = Path(__file__).resolve().parent  # datasets live next to this file
 
     def __init__(self, dataset_name: str):
-        self.DATASET_PATH = None
-        self.DISEASES = []
-        self.NORMALIZED_DISEASES_CSV = None
-        self.mount(dataset_name)
+        """Don't call directly; use DatasetWorker.mount(). Only stores the name."""
+        self.DATASET_NAME = dataset_name
+        self.DATASET_PATH: Path | None = None
+        self.DISEASES: dict[str, str | None] = {}
+        self._closed = False
 
 
     # ======================================================================
     # PLUMBING (not meant to be called by notebook)
     # ======================================================================
+    def close(self) -> None:
+        self._closed = True
 
-    # ==================================
-    # MOUNTING
-    # ==================================
+    def _check_open(self) -> None:
+        if self._closed:
+            raise RuntimeError("This DatasetWorker was destroyed; call mount_worker() again.")
+
+    def _configure(self) -> None:
+        """Defines the object variables from the dataset name."""
+        self.DATASET_PATH = self.ROOT / self.DATASET_NAME
+
+        # ---Normalize disease names---
+
+        # Fetch folder diseases
+        folder_diseases = sorted(item.name
+            for item in self.DATASET_PATH.iterdir()
+            if item.is_dir() and not item.name.startswith(".")
+        )
+
+        # Attempt to read normalized_diseases.csv
+        normalized_csv_path = self.DATASET_PATH / "normalized_diseases.csv"
+        df = DatasetWorkerHelpers.read_csv(normalized_csv_path)
+
+        file_is_readable = (
+            df is not None
+            and {"disease", "normalized_name"} <= set(df.columns)
+        )
+
+        # Return disease mapping (key: folder_disease; value: normalized_name)
+        if file_is_readable and sorted(df["disease"]) == folder_diseases:
+            lookup = dict(zip(df["disease"], df["normalized_name"]))
+            self.DISEASES = {d: lookup[d] for d in folder_diseases}
+            return
+
+        # Missing, unreadable, or out-of-date file: rebuild it from the API
+        self.DISEASES = {d: DatasetWorkerHelpers.find_standardized_disease_name(d) for d in folder_diseases}
+
+        try:
+            pd.DataFrame(
+                {
+                    "disease": list(self.DISEASES.keys()),
+                    "normalized_name": list(self.DISEASES.values()),
+                }
+            ).to_csv(normalized_csv_path, index=False)
+        except OSError as e:
+            raise OSError(f"Could not write {normalized_csv_path.name}: {e}") from e
+
+        print(self.DISEASES)
+        return
+
+    def _disease_paths(self, disease_name: str) -> DiseasePaths:
+        """Validates the disease name against DISEASES and returns its paths."""
+
+        if self.DATASET_PATH is None:
+            raise ValueError(f"Dataset not properly configured by worker! How did this happen?")
+        elif disease_name not in self.DISEASES.keys():
+            raise ValueError(
+                f"Unknown disease {disease_name!r}. "
+                f"Dataset '{self.DATASET_PATH.name}' has: {self.DISEASES}"
+            )
+
+        return DiseasePaths(self.DATASET_PATH, disease_name)
+
+    # ==================================================================
+    # PORCELAIN (operate on every disease folder of the mounted dataset)
+    # ==================================================================
     @classmethod
-    def _resolve(cls, dataset_name: str) -> Path:
-        """Validates a bare dataset name and returns its path under ROOT."""
+    def mount(cls, dataset_name: str):
+        """
+        Validates the dataset name, normalizes the cases.csv files, and returns a new worker.
+        Atomic: if anything fails, no file is renamed and no worker is created.
+        """
+        # --- resolve ---
         if (
-            not isinstance(dataset_name, str)
-            or not dataset_name
-            or dataset_name in (".", "..")
-            or "\\" in dataset_name
-            or Path(dataset_name).name != dataset_name
+                not isinstance(dataset_name, str)
+                or not dataset_name
+                or dataset_name in (".", "..")
+                or "\\" in dataset_name
+                or Path(dataset_name).name != dataset_name
         ):
             raise ValueError(
-                f"Invalid dataset name {dataset_name!r}: "
-                "only a bare dataset name (no paths) is allowed."
+                f"Invalid dataset name {dataset_name!r}: Only a bare dataset name (no paths) is allowed."
             )
 
         path = cls.ROOT / dataset_name
@@ -90,366 +153,53 @@ class DatasetWorker:
             raise FileNotFoundError(
                 f"Dataset '{dataset_name}' not found. Looked in: {path}"
             )
-        return path
 
-    @staticmethod
-    def _plan_cases_renames(dataset_path: Path, diseases: list[str]) -> list[tuple[Path, Path]]:
-        """
-        Phase 1 (read-only): decides which cases.csv files need renaming.
-        Raises RuntimeError listing every problem folder if any folder is unusable.
-        """
-        renames, problems = [], []
-
-        for disease in diseases:
-            old_file = dataset_path / disease / "cases.csv"
-            new_file = dataset_path / disease / f"{disease}_cases.csv"
-
-            if old_file.exists() and new_file.exists():
-                problems.append(f"{disease}: both cases.csv and {new_file.name} exist")
-            elif new_file.exists():
-                continue  # already normalized
-            elif old_file.exists():
-                renames.append((old_file, new_file))
-            else:
-                problems.append(f"{disease}: neither cases.csv nor {new_file.name} found")
-
-        if problems:
-            raise RuntimeError(
-                "Cannot mount, fix these folders first:\n  " + "\n  ".join(problems)
-            )
-        return renames
-
-    @staticmethod
-    def _apply_cases_renames(renames: list[tuple[Path, Path]]) -> None:
-        """Phase 2: performs the renames; on failure, rolls back the finished ones."""
-        done = []
+        # --- create the worker and configure its parameters---
+        worker = cls(dataset_name)
         try:
-            for old_file, new_file in renames:
-                old_file.rename(new_file)
-                done.append((old_file, new_file))
-        except Exception:
-            for old_file, new_file in reversed(done):
-                try:
-                    new_file.rename(old_file)
-                except OSError as e:
-                    print(f"Rollback failed for {new_file}: {e}")
-            raise
+            worker._configure()
+        except DatasetWorkerHelpers.NormalizationError as e:
+            print(f"Mount failed for '{dataset_name}': {e}")
+            return None
+        except OSError as e:
+            if not worker.DISEASES:  # failed before configuration finished: no usable worker
+                print(f"Mount failed for '{dataset_name}': {e}")
+                return None
+            print(f"Warning: {e}. Worker is still available!")
 
-    # ==================================
-    # DATA PREPROCESSING
-    # ==================================
-    def _disease_paths(self, disease_name: str) -> DiseasePaths:
-        """Validates the disease name against DISEASES and returns its paths."""
-        if disease_name not in self.DISEASES:
-            raise ValueError(
-                f"Unknown disease {disease_name!r}. "
-                f"Dataset '{self.DATASET_PATH.name}' has: {self.DISEASES}"
-            )
-        return DiseasePaths(self.DATASET_PATH, disease_name)
-
-    def _delete_cases(self, case_ids_to_delete: list | str, disease: str) -> None:
-        """
-        Deletes cases from the one disease folder described by `paths`.
-
-        Crash-safe and resumable: if the process dies at any point, running the same deletion again finishes the job. The order is:
-          1. delete the images
-          2. swap in the new image_metadata.json (temp file + os.replace)
-          3. swap in the new cases CSV last - the commit point, because the CSV is also where a re-run rediscovers which cases are still to be deleted
-
-        Skips cases whose images cannot be deleted.
-
-        Drops metadata lines of deleted cases when their image was deleted, was already missing, or has no path.
-        """
-
-        # Helper function to ensure crash-safety and resumability
-        def write_via_temp_and_replace(target: Path, write, encoding: str | None = None) -> None:
-            """
-            Crash-safe replacement of a file.
-            `write(file)` fills <target>.tmp, which is flushed to disk and then swapped
-            over `target` in one atomic step (os.replace). A crash leaves either the old
-            file or the new one, never a half-written file.
-            """
-            tmp_path = target.with_name(target.name + ".tmp")
-            try:
-                with open(tmp_path, 'w', newline='', encoding=encoding) as file:
-                    write(file)
-                    file.flush()
-                    os.fsync(file.fileno())
-                os.replace(tmp_path, target)
-            except BaseException:  # includes KeyboardInterrupt (e.g. a stopped notebook cell)
-                try:
-                    tmp_path.unlink(missing_ok=True)  # best-effort cleanup
-                except OSError:
-                    pass
-                raise
-
-        if not isinstance(case_ids_to_delete, list):
-            case_ids_to_delete = [case_ids_to_delete]
-
-        if not case_ids_to_delete:
-            return
-
-        delete_set = set(case_ids_to_delete)
-
-        # Retrieve all the sauces
-        paths = self._disease_paths(disease)
-        cases_path =  paths.cases_csv
-        image_metadata_path = paths.image_metadata
-
-        cases_df = DatasetWorkerHelpers.read_csv(cases_path)
-        case_ids = DatasetWorkerHelpers.read_case_ids(cases_path)
-        records = list(DatasetWorkerHelpers.iter_image_metadata(image_metadata_path))  # parses the whole file now
-
-        # ==========================================
-        # STEP 1: Delete the images (idempotent)
-        # ==========================================
-        lines_to_keep = []
-        skipped_ids = set()  # cases with an image that could not be deleted
-
-        for raw_line, case_id, relative_img_path in records:
-            if case_id in delete_set:
-                if relative_img_path:
-                    img_path = paths.disease_folder / relative_img_path
-                    try:
-                        if img_path.is_file():
-                            img_path.unlink()
-                            print(f"Successfully deleted image: {img_path}")
-                        else:
-                            print(f"Image not found at: {img_path}. Metadata line dropped.")
-                    except Exception as e:
-                        print(f"Error deleting image {img_path}: {e}. Case {case_id} is skipped.")
-                        skipped_ids.add(case_id)
-                        lines_to_keep.append(raw_line + "\n")
-                else:
-                    print(f"No image path for case {case_id}. Metadata line dropped.")
-                continue  # line of a deleted case is not kept (unless retained above)
-
-            # Not a deleted case: keep the exact original line
-            lines_to_keep.append(raw_line + "\n")
-
-        # ==========================================
-        # STEP 2: Swap in the new image_metadata.json
-        # ==========================================
-        if len(lines_to_keep) < len(records):
-            write_via_temp_and_replace(
-                image_metadata_path, lambda file: file.writelines(lines_to_keep)
-            )
-
-        # ==========================================
-        # STEP 3: Swap in the new cases CSV (commit point)
-        # ==========================================
-        ids_to_remove = delete_set - skipped_ids
-
-        initial_row_count = len(cases_df)
-
-        # Use the process_subtractions helper to filter the IDs
-        ids_to_keep = DatasetWorkerHelpers.process_subtractions(target=case_ids, amount=[list(ids_to_remove)])
-
-        # Filter the dataframe to only include the kept IDs
-        df_filtered = cases_df[cases_df['case_id'].isin(ids_to_keep)]
-
-        final_row_count = len(df_filtered)
-
-        if initial_row_count > final_row_count:
-            write_via_temp_and_replace(
-                cases_path,
-                lambda file: df_filtered.to_csv(file, index=False),
-                encoding="utf-8",
-            )
-            print(
-                f"Successfully deleted {initial_row_count - final_row_count} case record(s) from CSV for: {disease}")
-        else:
-            print(f"No matching CSV entries found to delete for: {disease}")
-
-        if skipped_ids:
-            print(
-                f"{len(skipped_ids)} case(s) skipped in {disease} because an image "
-                f"could not be deleted: {list(skipped_ids)}. Run the deletion again to retry."
-            )
-
-    def _load_normalized_names(self) -> pd.DataFrame:
-        """
-        Returns a DataFrame with the columns 'disease' and 'normalized_name'.
-
-        Reads self.NORMALIZED_DISEASES_CSV when it exists, otherwise calls UMLS API for every disease, replaces the whole file, and returns the result.
-
-        A disease the API finds nothing for is stored with an empty name. The file is never refreshed automatically:
-        delete it to regenerate all names.
-        """
-        names_df = DatasetWorkerHelpers.read_csv(self.NORMALIZED_DISEASES_CSV)
-
-        # If "normalized_diseases.csv" already has content, return it
-        if names_df is not None:
-            return names_df
-
-        # Else, call UMLS API and populate it
-        rows = []
-        for disease in self.DISEASES:
-            raw_name = DatasetWorkerHelpers.find_standardized_disease_name(disease=disease)
-
-            if raw_name is None:
-                print(f"No standardized name found for {disease}.")
-                rows.append({'disease': disease, 'normalized_name': None})
-            else:
-                rows.append({'disease': disease, 'normalized_name': DatasetWorkerHelpers.inverted_disease_fix(str(raw_name))})
-
-        names_df = pd.DataFrame(rows)
-
-        # Write to file
-        DatasetWorkerHelpers.write_csv(csv_path=self.NORMALIZED_DISEASES_CSV, df=names_df)
-
-        return names_df
-
-    def _generate_masking_requests(self):
-        """"
-        Generate masking requests based on `cases_test.csv`
-        """
-        test_df = DatasetWorkerHelpers.read_csv(self.DATASET_PATH / "cases_test.csv")
-
-        if test_df is None:
-            print("No cases_test.csv available! Run previous steps in notebook first!")
-            return
-
-        DatasetWorkerHelpers.write_query(self.DATASET_PATH / "cases_test_masked.txt", test_df, block_function=DatasetWorkerHelpers.mask_disease_block)
-
-    # ==================================================================
-    # PORCELAIN (operate on every disease folder of the mounted dataset)
-    # ==================================================================
-    def mount(self, dataset_name: str) -> None:
-        """
-        Moves the worker onto a dataset.
-        Atomic: if anything fails, the old mount stays and no file is renamed.
-        """
-        new_path = self._resolve(dataset_name)
-        new_diseases = sorted(
-            item.name
-            for item in new_path.iterdir()
-            if item.is_dir() and not item.name.startswith(".")
-        )
-
-        renames = self._plan_cases_renames(new_path, new_diseases)   # phase 1
-        self._apply_cases_renames(renames)                           # phase 2
-
-        old_path = self.DATASET_PATH
-        self.DATASET_PATH = new_path
-        self.DISEASES = new_diseases
-        self.NORMALIZED_DISEASES_CSV = new_path / "normalized_diseases.csv"
-
-        summary = (
-            f"renamed {len(renames)} cases.csv, "
-            f"{len(new_diseases) - len(renames)} already normalized"
-        )
-        if old_path is None:
-            print(f"Worker mounted on: {new_path.name} ({summary})")
-        elif old_path == new_path:
-            print(f"Worker re-mounted on: {new_path.name} ({summary}; disease list refreshed)")
-        else:
-            print(f"Worker moved: {old_path.name} -> {new_path.name} ({summary})")
-
-    def delete_unknown_demographics(self) -> dict[str, list]:
-        """
-        In every disease of the mounted dataset, deletes the cases whose age is NaN or whose gender is NaN/'Unknown' (including their images).
-
-        Returns {disease: [case_id, ...]} with the cases that were really deleted.
-
-        Nothing is deleted unless every disease passes the read-only checks first.
-        After that it is resumable: a disease that fails is reported at the end,
-        and running the method again retries it (and skips finished ones, whose
-        flagged rows are already gone from the CSV).
-        """
-        def _flag_unknown_demographics(df: pd.DataFrame) -> list:
-            """Returns the case_ids where age is NaN or gender is NaN/'Unknown'."""
-            mask = (
-                    df['age'].isna() |
-                    df['gender'].isna() |
-                    (df['gender'].astype(str).str.strip().str.lower() == 'unknown')
-            )
-            return df.loc[mask, 'case_id'].tolist()
-
-
-        required_columns = {'case_id', 'age', 'gender'}
-
-        # ==========================================
-        # PLAN (read-only): nothing is deleted unless every disease checks out
-        # ==========================================
-        plan, problems = {}, []
-
-        for disease in self.DISEASES:
-            paths = self._disease_paths(disease)
-            try:
-                df = DatasetWorkerHelpers.read_csv(paths.cases_csv)
-                for _ in DatasetWorkerHelpers.iter_image_metadata(paths.image_metadata):  # parse check only
-                    pass
-            except Exception as e:
-                problems.append(f"{disease}: {e}")
-                continue
-
-            missing = required_columns - set(df.columns)
-            if missing:
-                problems.append(f"{disease}: missing column(s) {sorted(missing)}")
-                continue
-
-            plan[disease] = (paths, _flag_unknown_demographics(df))
-
-        if problems:
-            raise RuntimeError(
-                "Cannot delete, fix these diseases first:\n  " + "\n  ".join(problems)
-            )
-
-        # ==========================================
-        # EXECUTE: disease by disease
-        # ==========================================
-        deleted, skipped, failed = {}, {}, {}
-
-        for disease, (paths, case_ids) in plan.items():
-            deleted[disease] = []
-            if not case_ids:
-                continue
-
-            try:
-                self._delete_cases(case_ids, disease=disease)
-            except Exception as e:
-                failed[disease] = e
-                print(f"An error occurred while processing '{disease}': {e}")
-                continue
-
-            # Verify against what is really on disk: a flagged case that is
-            # still in the CSV was skipped (an image could not be deleted).
-            still_there = set(DatasetWorkerHelpers.read_case_ids(paths.cases_csv)) & set(case_ids)
-            deleted[disease] = [case_id for case_id in case_ids if case_id not in still_there]
-            if still_there:
-                skipped[disease] = still_there
-
-        # ==========================================
-        # REPORT
-        # ==========================================
-        total = sum(len(case_ids) for case_ids in deleted.values())
-        print(f"\nDeleted {total} case(s) with unknown demographics ")
-        for disease, ids in skipped.items():
-            print(f"Skipped in {disease} (an image could not be deleted): {list(ids)}")
-        if failed:
-            print("Failed diseases (run again to retry): " + ", ".join(failed))
-
-        return deleted
+        print(f"Worker mounted on: {worker.DATASET_PATH.name} ({len(worker.DISEASES)} diseases)")
+        return worker
 
     def clean_dataset(self) -> None:
+        def quick_delete(path : Path) -> None:
+            try:
+                os.unlink(path)
+            except FileNotFoundError:
+                return
+            print(f"Deleted {path.name}")
+
         """Deletes junk files in every disease folder. Can be run safely at the start of each new session."""
-        for disease in self.DISEASES:
+        for disease in self.DISEASES.keys():
             paths = self._disease_paths(disease)
 
             # Never delete cases.csv
             DatasetWorkerHelpers.delete_trash(paths.disease_folder, paths.cases_csv)
 
+        # Clean extra junk files
+        quick_delete(self.DATASET_PATH / "master.csv")
+        quick_delete(self.DATASET_PATH / "cases_train.csv")
+        quick_delete(self.DATASET_PATH / "cases_test.csv")
+
     def generate_diagnosis_questions(self) -> None:
         """Generates queries.txt for every disease folder. This .txt can then be fed to LLMs for distillation."""
-        for disease in self.DISEASES:
+        for disease in self.DISEASES.keys():
             paths = self._disease_paths(disease)
 
             cases_df = DatasetWorkerHelpers.read_csv(paths.cases_csv)
 
             txt_path = paths.disease_folder / f"{paths.cases_csv.stem}.txt"
 
-            DatasetWorkerHelpers.write_query(text_path=txt_path, cases_df=cases_df, disease=disease, block_function=DatasetWorkerHelpers.mask_disease_block)
+            DatasetWorkerHelpers.write_query(text_path=txt_path, cases_df=cases_df, disease=disease, block_function=DatasetWorkerHelpers.diagnosis_question_block)
             print(f"Successfully formatted {len(cases_df)} queries into {txt_path.name}")
 
     def attach_scores(self) -> None:
@@ -473,22 +223,20 @@ class DatasetWorker:
             return scores_df
 
 
-        for disease in self.DISEASES:
+        for disease in self.DISEASES.keys():
             paths = self._disease_paths(disease)
 
             # Read result.json and normalize scores
-            json_df = DatasetWorkerHelpers.read_json(paths.result_json)
-
-            if json_df is None:
-                print(f"{paths.result_json.stem} does not exist!")
-                continue
+            try:
+                json_df = DatasetWorkerHelpers.read_json(paths.result_json)
+            except FileNotFoundError as e:
+                print(f"Error: {e}")
+                break
 
             scores_df = preprocess_scores(json_df, metrics=required_cols[1:])
-
             if scores_df is None:
                 print(f"Broken {paths.result_json.stem} because some metrics are missing.")
                 continue
-
 
             # Load original cases.csv
             cases_df = DatasetWorkerHelpers.read_csv(paths.cases_csv)
@@ -503,6 +251,8 @@ class DatasetWorker:
             merged_df.to_csv(paths.disease_folder / f"{disease}_cases_evaluated.csv", index=False)
 
             print(f"Successfully attached scores into {paths.cases_csv.stem}. Eval stored in {disease}_cases_evaluated.csv")
+
+        return None
 
     def display_metrics(self) -> pd.DataFrame:
         """ONLY USABLE AFTER PROMPT 3 HAS BEEN USED AND result.json AVAILABLE
@@ -551,7 +301,7 @@ class DatasetWorker:
 
         all_diseases_metrics = {}
 
-        for disease in self.DISEASES:
+        for disease in self.DISEASES.keys():
             paths = self._disease_paths(disease)
 
             eval_df = DatasetWorkerHelpers.read_csv(paths.disease_folder / f"{disease}_cases_evaluated.csv")
@@ -574,69 +324,61 @@ class DatasetWorker:
         return pretty_print_metrics(all_metrics=all_diseases_metrics)
 
     def build_master_dataset(self) -> None:
-        # Load "normalized_diseases.csv" first:
-        normalized_diseases = self._load_normalized_names()
+        """Combines every evaluated disease into one evaluated_cases.csv at the root of the dataset."""
+        columns = ["case_id", "gender", "age", "case_text", "average_score"]
+        frames = []
 
-        all_rows = []
+        for disease, normalized_name in self.DISEASES.items():
+            if normalized_name is None or pd.isna(normalized_name):
+                print(f"{disease}: no normalized name. Skipping...")
+                continue
 
-        """ Iterates over all diseases, extracts cases and images, and builds a massive combined cases.csv at the root of worker"""
-        for disease in self.DISEASES:
             paths = self._disease_paths(disease)
 
-            # Check that cases have been evaluated
-            evaluated_df = DatasetWorkerHelpers.read_csv(paths.disease_folder / f"{disease}_cases_evaluated.csv")
-
+            evaluated_df = DatasetWorkerHelpers.read_csv(
+                paths.disease_folder / f"{disease}_cases_evaluated.csv"
+            )
             if evaluated_df is None:
-                print(f"Cases inside {disease} have not yet been evaluated. Skipping...")
+                print(f"{disease}: cases have not been evaluated yet. Skipping...")
                 continue
 
-            # Find normalized name of disease
-            normalized_disease_name = normalized_diseases.set_index('disease')['normalized_name'].get(disease)
+            frame = evaluated_df.loc[evaluated_df["average_score"] != 0, columns].copy()
+            frame["disease"] = normalized_name
+            frames.append(frame)
 
-            if normalized_disease_name is None:
-                continue
+        if not frames:
+            print("Nothing to build the master dataset from.")
+            return
 
-            # Format the core dataframe
-            evaluated_df = evaluated_df[evaluated_df['average_score'] != 0]
+        combined_df = pd.concat(frames, ignore_index=True)
+        output_csv = self.DATASET_PATH / "master.csv"
+        combined_df.to_csv(output_csv, index=False)
+        print(f"Built master dataset at {output_csv} with {len(combined_df)} cases.")
 
-            row = pd.DataFrame({
-                'case_id': evaluated_df['case_id'],
-                'gender': evaluated_df['gender'],
-                'age': evaluated_df['age'],
-                'case_text': evaluated_df['case_text'],
-                'average_score': evaluated_df['average_score'],
-                'disease': normalized_disease_name,
-            })
-
-            all_rows.append(row)
-
-        # Combine everything and export to root
-        try:
-            combined_df = pd.concat(all_rows, ignore_index=True)
-            output_csv = self.DATASET_PATH / "evaluated_cases.csv"
-            combined_df.to_csv(output_csv, index=False)
-            print(f"Successfully built massive dataset at {output_csv} with {len(combined_df)} total cases.")
-        except ValueError as e:
-            print("Nothing to build master dataset from.")
-
-    def assign_splits(self):
+    def assign_splits(self, max_ratio: float = 2.5, settings_cap : int = 0) -> None:
         """
         Splits the master dataset (evaluated_cases.csv) into (train_df, test_df).
         """
-        master_df = DatasetWorkerHelpers.read_csv(self.DATASET_PATH / "evaluated_cases.csv")
-
+        # Attempt to load master.csv
+        master_df = DatasetWorkerHelpers.read_csv(self.DATASET_PATH / "master.csv")
         if master_df is None:
             print("Master dataset not available. Run previous steps in notebook first!")
             return None
 
-        included_index, test_index= [], []
+        # Cases available per disease, and the cap derived from the smallest one (cap = 2.5 * min)
+        counts = master_df.groupby('disease').size()
+        cap = math.ceil(max_ratio * counts.min()) if settings_cap == 0 else settings_cap
+
+        included_index, test_index = [], []
 
         for disease, group in master_df.groupby('disease'):
+            if len(group) > cap:
+                group = group.sort_values(['average_score', 'case_id'], ascending=[False, True]).head(cap)
+
             test_ids = DatasetWorkerHelpers.pick_test_cases(disease_df=group)
 
-            included_index.extend(group.index)  # Store all case_ids of disease in included
-
-            test_index.extend(group.index[group['case_id'].isin(test_ids)]) # Pick out some and put in test
+            included_index.extend(group.index)  # only the (possibly sampled) cases take part in the split
+            test_index.extend(group.index[group['case_id'].isin(test_ids)])
 
         is_included = master_df.index.isin(included_index)
         is_test = master_df.index.isin(test_index)
@@ -650,61 +392,31 @@ class DatasetWorker:
 
         return train_df.reset_index(drop=True), test_df.reset_index(drop=True)
 
-    def get_masked_test_cases(self):
-        """"
-        If `cases_test_masked.csv` is present, return it and skip query generation.
-
-        Else, generate `cases_test_masked.txt` as masking requests to LLM (use in tandem with prompt 4).
-        """
-
-        masked_df = DatasetWorkerHelpers.read_csv(self.DATASET_PATH / "cases_test_masked.csv")
-
-        if masked_df is not None:
-            # Format to merge masked case text to `cases_test.csv`
-            masked_df = masked_df.rename(columns={"masked_case_text": "case_text"})
-
-            test_df = DatasetWorkerHelpers.read_csv(self.DATASET_PATH / "cases_test.csv")
-
-            if test_df is None:
-                print("`cases_test.csv` not available. Rerun previous steps in notebook first!")
-                return None
-
-            test_df["case_id"] = test_df["case_id"].astype(str).str.strip()
-            masked_df["case_id"] = masked_df["case_id"].astype(str).str.strip()
-
-            original_cols = list(test_df.columns)
-
-            merged = (
-                test_df.drop(columns="case_text")
-                .merge(masked_df[["case_id", "case_text"]], on="case_id", how="left", validate="1:1")
-                [original_cols]  # restore the original column order
-            )
-
-            return merged
-
-        print("Masked cases not available yet, generate `cases_test_masked.csv` using Prompt 4 and `cases_test_masked.txt` first, then return!")
-        self._generate_masking_requests()
-        return None
-
     def read_soap_notes(self):
         def template(file_type : str):
-            return self.DATASET_PATH / f"cases_{file_type}_soap_structured.jsonl"
+            return self.DATASET_PATH / f"cases_{file_type}_soap.jsonl"
 
-        train_df = DatasetWorkerHelpers.read_jsonl(template("train"))
-        test_df = DatasetWorkerHelpers.read_jsonl(template("test"))
-        masked_df = DatasetWorkerHelpers.read_jsonl(template("test_masked"))
+        try:
+            train_df = DatasetWorkerHelpers.read_jsonl(template("train"))
+            test_df = DatasetWorkerHelpers.read_jsonl(template("test"))
+        except FileNotFoundError as e:
+            print(f"Error: {e}")
+            return None, None
 
-        return train_df, test_df, masked_df
+        return train_df, test_df
 
 # ======================================================================
 # PUBLIC (call this, to start worker)
 # ======================================================================
-_worker = None  # the one and only worker
+_worker: DatasetWorker | None = None  # the current worker, kept only so it can be destroyed on the next call
+
 def mount_worker(dataset_name: str) -> DatasetWorker:
-    """Public entry point: creates the worker on first call, moves it on later calls."""
+    """Public entry point: destroys the previous worker, then builds a brand-new one."""
     global _worker
-    if _worker is None:
-        _worker = DatasetWorker(dataset_name)
-    else:
-        _worker.mount(dataset_name)
+
+    if _worker is not None:
+        _worker.close()  # invalidate it and release anything it holds
+        _worker = None   # drop reference so it can be garbage collected
+
+    _worker = DatasetWorker.mount(dataset_name)  # if this raises, _worker stays None
     return _worker

@@ -1,0 +1,2 @@
+{'n': 73, 'top1_accuracy': 0.397, 'hit_at_k': 0.644, 'mrr': 0.505, 'retrieval_recall': 0.0, 'top1_grounded': 0.0, 'hit_at_k_if_retrieved': nan, 'hit_at_k_if_not_retrieved': 0.644}
+query = f"""SUBJECTIVE:\n{subjective}\n\nOBJECTIVE:\n{objective}\n\nFINAL ASSESSMENT\n{assessment_and_plan}"""

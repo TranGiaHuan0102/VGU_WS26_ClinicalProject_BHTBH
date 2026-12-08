@@ -1,0 +1,73 @@
+{"id": "PMC9892713_01", "true_disease": "Brucellosis", "raw_prediction": "1. Q Fever\n2. Brucellosis\n3. Leptospirosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC9767972_01", "true_disease": "Brucellosis", "raw_prediction": "1 Brucellosis\n2 Leptospirosis\n3 Q Fever", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC6639843_01", "true_disease": "Brucellosis", "raw_prediction": "1 Brucellosis\n2 Leptospirosis\n3 Q Fever", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC10921472_01", "true_disease": "Brucellosis", "raw_prediction": "1. Nocardiosis\n2. Actinomycosis\n3. Leptospirosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC11746083_04", "true_disease": "Brucellosis", "raw_prediction": "1 Brucellosis\n2 Leptospirosis\n3 Q Fever", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC12658457_01", "true_disease": "Brucellosis", "raw_prediction": "1 Brucellosis\n2 Q Fever\n3 Leptospirosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC10196249_04", "true_disease": "COVID-19 Virus Disease", "raw_prediction": "1 Brucellosis\n2 Q Fever\n3 Leptospirosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC7454860_02", "true_disease": "COVID-19 Virus Disease", "raw_prediction": "1 Brucellosis\n2 Leptospirosis\n3 Q Fever", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC8464199_02", "true_disease": "COVID-19 Virus Disease", "raw_prediction": "1 Brucellosis\n2 Leptospirosis\n3 Tuberculosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC7481472_06", "true_disease": "COVID-19 Virus Disease", "raw_prediction": "1 COVID-19 Virus Disease\n2 Tuberculosis\n3 Leptospirosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC9842109_01", "true_disease": "COVID-19 Virus Disease", "raw_prediction": "1 Brucellosis\n2 Q Fever\n3 Leptospirosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC8464303_03", "true_disease": "COVID-19 Virus Disease", "raw_prediction": "1 Brucellosis\n2 Leptospirosis\n3 Q Fever", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC10166223_05", "true_disease": "COVID-19 Virus Disease", "raw_prediction": "1 Brucellosis\n2 Leptospirosis\n3 Q Fever", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC8127789_01", "true_disease": "COVID-19 Virus Disease", "raw_prediction": "1 Brucellosis\n2 Q Fever\n3 Leptospirosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC8298113_01", "true_disease": "COVID-19 Virus Disease", "raw_prediction": "1 Brucellosis\n2 Q Fever\n3 Leptospirosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC9724064_02", "true_disease": "Dengue Fever", "raw_prediction": "1 Acute disseminated encephalomyelitis (ADEM) secondary to Q Fever\n2 Brucellosis\n3 Leptospirosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC3361784_01", "true_disease": "Dengue Fever", "raw_prediction": "1 Brucellosis\n2 Leptospirosis\n3 Q Fever", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC3913988_01", "true_disease": "Dengue Fever", "raw_prediction": "1 Hepatitis B\n2 Hepatitis C\n3 Tuberculosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC10402786_01", "true_disease": "Dengue Fever", "raw_prediction": "1 Brucellosis\n2 Q Fever\n3 Leptospirosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC7092381_01", "true_disease": "Dengue Fever", "raw_prediction": "1. Hepatitis C\n2. Leptospirosis\n3. Q Fever", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC6417330_03", "true_disease": "Dengue Fever", "raw_prediction": "1 Brucellosis\n2 Dengue Fever\n3 Tuberculosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC6417330_04", "true_disease": "Dengue Fever", "raw_prediction": "1 Brucellosis\n2 Q Fever\n3 Leptospirosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC11378234_06", "true_disease": "Dengue Fever", "raw_prediction": "1 Brucellosis\n2 Leptospirosis\n3 Tuberculosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC9758706_01", "true_disease": "Tuberculosis", "raw_prediction": "1. Tuberculosis\n2. Leptospirosis\n3. Malaria", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC6890184_01", "true_disease": "Tuberculosis", "raw_prediction": "1 Mycobacterial arthritis\n2 Tuberculosis\n3 Leptospirosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC7525059_01", "true_disease": "Tuberculosis", "raw_prediction": "1 Brucellosis\n2 Leptospirosis\n3 Tuberculosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC4078420_01", "true_disease": "Tuberculosis", "raw_prediction": "1 Brucellosis\n2 Tuberculosis\n3 Leptospirosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC10846630_01", "true_disease": "Tuberculosis", "raw_prediction": "1 Lupus vulgaris\n2 Tuberculosis\n3 Leptospirosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC9975149_01", "true_disease": "Hepatitis B", "raw_prediction": "1. Hepatitis C\n2. Hepatitis B\n3. Neurocysticercosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC10180794_01", "true_disease": "Hepatitis B", "raw_prediction": "1. HIV Infection\n2. Tuberculosis\n3. Leptospirosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC4195895_09", "true_disease": "Hepatitis B", "raw_prediction": "1. Hepatitis B\n2. Tuberculosis\n3. Leptospirosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC6489645_01", "true_disease": "Hepatitis B", "raw_prediction": "1. Mantle Cell Lymphoma\n2. Chronic Lymphocytic Leukemia (CLL)\n3. Epstein-Barr Virus (EBV) Infection", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC11401153_01", "true_disease": "Hepatitis B", "raw_prediction": "1. Hepatitis C\n2. Acute Hepatitis E Virus Infection\n3. Alcoholic Liver Disease", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC12206767_02", "true_disease": "Hepatitis B", "raw_prediction": "1. Hepatitis B\n2. Hepatitis C\n3. Neurocysticercosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC12256738_01", "true_disease": "Hepatitis B", "raw_prediction": "1. Hepatitis B\n2. Hepatitis C\n3. Q Fever", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC4674743_01", "true_disease": "Hepatitis C", "raw_prediction": "1. HIV-1 Infection\n2. Syphilis\n3. Hepatitis B", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC9990781_01", "true_disease": "Hepatitis C", "raw_prediction": "1. Chronic epidural hematoma\n2. Coagulopathy\n3. Osteogenic tumor", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC4929361_01", "true_disease": "Hepatitis C", "raw_prediction": "1. Leprosy\n2. Tuberculosis\n3. Q Fever", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC5663211_01", "true_disease": "Hepatitis C", "raw_prediction": "1 Brucellosis\n2 Hepatitis C\n3 Q Fever", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC4195895_03", "true_disease": "Hepatitis C", "raw_prediction": "1. Hepatitis B\n2. Hepatitis C\n3. Tuberculosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC8184239_01", "true_disease": "Leprosy", "raw_prediction": "1 Brucellosis\n2 Tuberculosis\n3 Leptospirosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC9300819_01", "true_disease": "Leprosy", "raw_prediction": "1. Tuberculosis\n2. Leptospirosis\n3. Brucellosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC10230526_01", "true_disease": "Leprosy", "raw_prediction": "1. Rifampicin Anaphylaxis\n2. Neuritic-Type [REDACTED]\n3. Acute Tubular Necrosis (ATN)", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC10313350_02", "true_disease": "Leprosy", "raw_prediction": "1 Brucellosis\n2 Leprosy\n3 Tuberculosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC11786606_01", "true_disease": "Leprosy", "raw_prediction": "1 Brucellosis\n2 Tuberculosis\n3 Neurocysticercosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC5392109_01", "true_disease": "Leptospirosis", "raw_prediction": "1 Brucellosis\n2 Q Fever\n3 Leptospirosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC10944945_01", "true_disease": "Leptospirosis", "raw_prediction": "1. Aspergillosis\n2. Pneumococcal Pneumonia\n3. Tuberculosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC10784276_01", "true_disease": "Leptospirosis", "raw_prediction": "1 Brucellosis\n2 Leptospirosis\n3 Q Fever", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC10696568_01", "true_disease": "Leptospirosis", "raw_prediction": "1 Brucellosis\n2 Leptospirosis\n3 Q Fever", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC7305490_01", "true_disease": "Malaria", "raw_prediction": "1 Brucellosis\n2 Leptospirosis\n3 Q Fever", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC5333739_01", "true_disease": "Malaria", "raw_prediction": "1. Sickle Cell Trait (SCT)\n2. Malaria\n3. Leptospirosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC3290876_01", "true_disease": "Malaria", "raw_prediction": "1. Leptospirosis\n2. Q Fever\n3. Thrombophlebitis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC3469179_01", "true_disease": "Malaria", "raw_prediction": "1. Leptospirosis\n2. Q Fever\n3. Malaria", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC10756375_01", "true_disease": "Malaria", "raw_prediction": "1 Brucellosis\n2 Leptospirosis\n3 Malaria", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC6145115_01", "true_disease": "Melioidosis", "raw_prediction": "1. Brucellosis\n2. Q Fever\n3. Tuberculosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC3952283_01", "true_disease": "Melioidosis", "raw_prediction": "1 Tuberculosis\n2 Leptospirosis\n3 Brucellosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC3701398_01", "true_disease": "Melioidosis", "raw_prediction": "1 Brucellosis\n2 Tuberculosis\n3 Leptospirosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC7455599_01", "true_disease": "Melioidosis", "raw_prediction": "1 Brucellosis\n2 Leptospirosis\n3 Q Fever", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC11774432_01", "true_disease": "Melioidosis", "raw_prediction": "1 Brucellosis\n2 Leptospirosis\n3 Q Fever", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC5248410_01", "true_disease": "Neurocysticercosis", "raw_prediction": "1 Brucellosis\n2 Tuberculosis\n3 Q Fever", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC9687096_01", "true_disease": "Neurocysticercosis", "raw_prediction": "1 Brucellosis\n2 Tuberculosis\n3 Leptospirosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC9053524_01", "true_disease": "Neurocysticercosis", "raw_prediction": "1 Neurocysticercosis\n2 Brucellosis\n3 Q Fever", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC9125614_01", "true_disease": "Neurocysticercosis", "raw_prediction": "1 Brucellosis\n2 Leptospirosis\n3 Tuberculosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC13006511_01", "true_disease": "Neurocysticercosis", "raw_prediction": "1. Neurocysticercosis\n2. Tuberculosis\n3. Leptospirosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC9894277_02", "true_disease": "Tuberculosis", "raw_prediction": "1 Brucellosis\n2 Tuberculosis\n3 Hepatitis B", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC8047292_01", "true_disease": "Tuberculosis", "raw_prediction": "1 Brucellosis\n2 Tuberculosis\n3 Leptospirosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC10546250_03", "true_disease": "Tuberculosis", "raw_prediction": "1 Brucellosis\n2 Tuberculosis\n3 Leptospirosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC11798422_01", "true_disease": "Tuberculosis", "raw_prediction": "1. Tuberculosis\n2. Leptospirosis\n3. Brucellosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC12858201_01", "true_disease": "Tuberculosis", "raw_prediction": "1 Brucellosis\n2 Tuberculosis\n3 Leptospirosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC9112304_01", "true_disease": "Q Fever", "raw_prediction": "1 Brucellosis\n2 Leptospirosis\n3 Q Fever", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC5803979_03", "true_disease": "Q Fever", "raw_prediction": "1 Q Fever  \n2 Neurocysticercosis  \n3 Leptospirosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC11165120_01", "true_disease": "Q Fever", "raw_prediction": "1 Brucellosis\n2 Leptospirosis\n3 Q Fever", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}
+{"id": "PMC10702382_01", "true_disease": "Q Fever", "raw_prediction": "1 Brucellosis\n2 Tuberculosis\n3 Leptospirosis", "config": {"llm": "Qwen/Qwen3-4B", "top_k_diagnoses": 3, "rag": false}}

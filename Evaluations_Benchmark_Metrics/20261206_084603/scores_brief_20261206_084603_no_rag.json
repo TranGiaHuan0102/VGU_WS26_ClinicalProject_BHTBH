@@ -1,0 +1,10 @@
+{
+  "n": 61,
+  "top1_accuracy": 0.279,
+  "hit_at_k": 0.557,
+  "mrr": 0.404,
+  "retrieval_recall": 0.0,
+  "top1_grounded": 0.0,
+  "hit_at_k_if_retrieved": NaN,
+  "hit_at_k_if_not_retrieved": 0.557
+}

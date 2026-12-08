@@ -16,16 +16,12 @@ def read_csv(csv_path: Path):
     except FileNotFoundError:
         return None
 
-def read_jsonl(path: str):
+def read_jsonl(path: Path):
     """Read a JSON Lines file into a pandas DataFrame."""
     try:
         return pd.read_json(path, lines=True)
     except FileNotFoundError:
-        return None
-
-def write_csv(csv_path: Path, df: pd.DataFrame) -> None:
-    """Writes df to csv_path (UTF-8, no index), replacing any existing file."""
-    df.to_csv(csv_path, index=False, encoding="utf-8")
+        raise FileNotFoundError(f"{path.name} does not exist")
 
 def read_case_ids(csv_path: Path) -> list:
     """Reads only the case_id column of a cases CSV and returns it as a list."""
@@ -35,7 +31,7 @@ def read_json(json_path: Path):
     try:
         json_df = pd.read_json(json_path, lines=True)
     except FileNotFoundError:
-        return None
+        raise FileNotFoundError(f"{json_path.name} does not exist")
     except Exception:
         with open(json_path, 'r', encoding='utf-8') as f:
             data = json.load(f)
@@ -184,7 +180,33 @@ def get_secret(secret_name: str, env_file: str = "public.env", set_env_var: bool
         "Ensure the secret exists and is populated."
     )
 
-def find_standardized_disease_name(disease : str, api_key=get_secret(secret_name="UMLS_API_KEY")):
+class NormalizationError(Exception):
+    """Raised when disease names cannot be standardized."""
+
+def find_standardized_disease_name(disease : str, api_key=None):
+    def inverted_disease_fix(disease_name: str) -> str:
+        """
+        (Handling normalized disease names returned by UMLS)
+
+        Turns an inverted UMLS/MeSH name into natural word order.
+        """
+        parts = [" ".join(part.split()) for part in disease_name.split(",")]
+
+        # If disease_name is of structure <main>, <sub>
+        if len(parts) == 2:
+            return " ".join(reversed([part for part in parts if part]))
+        else:
+            return disease_name
+
+    # Resolve the key at call time, not at import time
+    if api_key is None:
+        try:
+            api_key = get_secret(secret_name="UMLS_API_KEY")
+        except Exception as e:
+            raise NormalizationError(f"Could not load the UMLS API key: {e}") from e
+    if not api_key:
+        raise NormalizationError("UMLS API key is empty.")
+
     # Base URL of UMLS REST API search endpoint
     url = "https://uts-ws.nlm.nih.gov/rest/search/current"
 
@@ -195,63 +217,31 @@ def find_standardized_disease_name(disease : str, api_key=get_secret(secret_name
     }
 
     try:
-        response = requests.get(url, params=params)
-        response.raise_for_status()  # Raise an exception for bad status codes
-
-        data = response.json()
-
-        # Extract the results from the JSON response
-        results = data.get("result", {}).get("results", [])
-
-        if not results:
-            return None
-        return results[0]['name']
-
+        response = requests.get(url, params=params, timeout=30)
+        response.raise_for_status()
+        results = response.json().get("result", {}).get("results", [])
     except requests.exceptions.RequestException as e:
-        print(f"Error communicating with the UMLS API: {e}")
-        return None
+        raise NormalizationError(f"UMLS API request failed for {disease!r}: {e}") from e
 
-def inverted_disease_fix(disease_name: str) -> str:
-    """
-    (Handling normalized disease names returned by UMLS)
+    if not results:
+        raise NormalizationError(f"UMLS returned no match for {disease!r}.")
 
-    Turns an inverted UMLS/MeSH name into natural word order.
-    """
-    parts = [" ".join(part.split()) for part in disease_name.split(",")]
-
-    # If disease_name is of structure <main>, <sub>
-    if len(parts) == 2:
-        return " ".join(reversed([part for part in parts if part]))
-    else:
-        return disease_name
+    return inverted_disease_fix(results[0]["name"])
 
 # ======================================================================
 # TRAIN/TEST SPLIT
 # ======================================================================
-def floor_sqrt_block_algorithm(disease_df: pd.DataFrame):
+def floor_sqrt_top_scores(ordered_case_ids: list) -> list:
     """
-    Sorted-block method (for picking test cases):
-      1. sort the cases by average_score (ties broken by case_id)
+    Top-score method (for picking test cases):
+      1. the input is already sorted ascending by average_score (ties broken by case_id)
       2. k = floor(sqrt(n)) test cases
-      3. cut the sorted list into k consecutive blocks of nearly equal size
-      4. the middle case of each block is a test case (the lower one when the
-         block has an even size); every other case is a train case
+      3. the k highest-scoring cases are the test cases; every other case is a train case
     """
-    total_cases = len(disease_df)
-    test_cases = math.isqrt(total_cases)  # floor(sqrt(total_cases))
-    block_size, extra = divmod(total_cases, test_cases)  # (number of blocks, extras)
+    k = math.isqrt(len(ordered_case_ids))  # floor(sqrt(n))
+    return ordered_case_ids[len(ordered_case_ids) - k:]  # the last k = the highest scores
 
-    test_ids, start = [], 0
-
-    for i in range(test_cases):  # Every loop yields 1 test_case
-        size = block_size + 1 if i < extra else block_size  # the first `extra` blocks get one more
-        block = disease_df[start:start + size]
-        test_ids.append(block[(size - 1) // 2])
-        start += size
-
-    return test_ids
-
-def pick_test_cases(disease_df: pd.DataFrame, algorithm=floor_sqrt_block_algorithm) -> list:
+def pick_test_cases(disease_df: pd.DataFrame, algorithm=floor_sqrt_top_scores) -> list:
     """
     Picks the test case_ids of ONE disease using specified algorithm.
 
@@ -269,7 +259,7 @@ def pick_test_cases(disease_df: pd.DataFrame, algorithm=floor_sqrt_block_algorit
     test_ids = algorithm(ordered_disease_df)
     return test_ids
 
-def build_hf_dataset(train_df: pd.DataFrame, test_df : pd.DataFrame, masked_df : pd.DataFrame) -> DatasetDict:
+def build_hf_dataset(train_df: pd.DataFrame, test_df : pd.DataFrame) -> DatasetDict:
     """
     Converts a pandas DataFrame into an HF Dataset.
 
@@ -277,12 +267,10 @@ def build_hf_dataset(train_df: pd.DataFrame, test_df : pd.DataFrame, masked_df :
     """
     train_ds = Dataset.from_pandas(train_df.reset_index(drop=True))
     test_ds = Dataset.from_pandas(test_df.reset_index(drop=True))
-    masked_ds = Dataset.from_pandas(masked_df.reset_index(drop=True))
 
     return DatasetDict({
         "train": train_ds,
         "test": test_ds,
-        "masked_test": masked_ds,
     })
 
     # ds = ds.cast_column(
